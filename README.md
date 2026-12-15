@@ -2,6 +2,18 @@
 
 İki kişilik öğrenci projesi. Flutter ile geliştirilen Android odaklı bu uygulama günlük namaz vakitlerini, hatırlatmaları ve kıble yönünü bir araya getirir. Bu depo başlangıç sürümünü içerir. Cihazda doğrulanmış bir sürüm değildir.
 
+[![Android ve Dart kontrolleri](https://github.com/MustafaSoyy/vakit-rehberi/actions/workflows/test.yml/badge.svg)](https://github.com/MustafaSoyy/vakit-rehberi/actions/workflows/test.yml)
+
+## Neler doğrulandı?
+
+| Kontrol | Sonuç |
+| --- | --- |
+| Android | [Başarılı debug APK derlemesi](https://github.com/MustafaSoyy/vakit-rehberi/actions/runs/49566084838) |
+| Dart | [Saat ayrıştırma, geçersiz veri, güneş doğuşu filtresi ve kıble yönü kontrolleri](tool/check_domain.dart) geçti. |
+| Gerçek cihaz | GPS, pusula ve arka plan bildirimleri henüz doğrulanmadı. |
+
+APK'yı denemek için GitHub'a giriş yapın. Yukarıdaki rozete tıklayıp son başarılı çalıştırmanın **Artifacts** bölümünden **vakit-rehberi-debug** arşivini indirin. Her arşiv 7 gün saklanır. Bu paket geliştirme amaçlıdır.
+
 ## Bu sürümde neler var?
 
 - Günlük namaz vakitleri: İmsak, Güneş, Öğle, İkindi, Akşam ve Yatsı
@@ -21,33 +33,35 @@
 - `flutter_local_notifications` + `timezone` + `flutter_timezone` — yerel hatırlatmalar
 - `shared_preferences` — yerel ayarlar
 
-## Çalıştırma
+## Yerel geliştirme
 
-Flutter SDK 3.27+ ve Dart 3.5+ kurulu olmalı. Bu teslimat kaynak kodunu içerir; çalışma ortamında Flutter SDK bulunmadığı için APK derlemesi veya gerçek cihaz testi yapılmış değildir.
+Güncel kararlı Flutter SDK, Android SDK ve JDK 17 kullanın. [Derleme iş akışı](.github/workflows/test.yml) platform dosyalarının nasıl oluşturulduğunu gösterir.
 
 ```bash
-# Arşivi açtıktan sonra proje klasörüne girin
+git clone https://github.com/MustafaSoyy/vakit-rehberi.git
 cd vakit-rehberi
-
-# Platform dosyalarını oluşturun ve aşağıdaki izinleri ekleyin
-flutter create --project-name vakit_rehberi --platforms=android,ios .
+dart tool/check_domain.dart
+flutter create --no-pub --platforms=android --project-name vakit_rehberi .
 flutter pub get
-flutter test
-# Cihazda çalıştırın
-
-# Android emülatörü/cihazı veya iOS Simulator seçiliyken
-flutter run
 ```
 
-Eğer Flutter'ın Android/iOS platform klasörleri proje içinde yoksa, önce aşağıdaki komutla standart platform dosyalarını oluşturun:
-
-```bash
-flutter create --project-name vakit_rehberi --platforms=android,ios .
-```
-
-Ardından README'nin platform ayarları bölümündeki izinleri ekleyin.
+Aşağıdaki Android ayarlarını uyguladıktan sonra APK için `flutter build apk --debug`, bağlı cihazda denemek için `flutter run` komutunu kullanın.
 
 ## Android ayarları
+
+`android/app/build.gradle.kts` dosyasında ilgili bloklara şu ayarları ekleyin.
+
+```kotlin
+android {
+    compileOptions {
+        isCoreLibraryDesugaringEnabled = true
+    }
+}
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+}
+```
+
 
 `android/app/src/main/AndroidManifest.xml` içindeki `<manifest>` etiketinin hemen altına izinleri ekleyin:
 
@@ -109,11 +123,16 @@ Hesaplama yöntemleri: https://aladhan.com/calculation-methods
 
 Şu an uygulama, bildirimler etkinleştirildiğinde **bugün ve yarın** için beş vakte yerel bildirim planlar. Uygulama tekrar açıldığında veya öne geldiğinde vakitleri yenileyip bildirimleri yeniden planlar. Sürekli yedi/otuz günlük planlama, cihaz yeniden başlatıldıktan sonraki güvenilir yeniden eşitleme ve üretici pil optimizasyonları için ayrıca cihaz testleri yapılmalıdır.
 
-## İki kişilik ekip için görev paylaşımı önerisi
+## Gerçek cihaz test planı
 
-- **Geliştirici A — veri ve platform:** vakit API'si, Diyanet doğrulaması, konum, bildirimler, testler.
-- **Geliştirici B — ürün ve arayüz:** ekran tasarımı, kullanıcı akışı, kıble pusulası, ayarlar, erişilebilirlik.
-- İkiniz de PR incelemesi, gerçek cihaz testi ve sürüm notlarını birlikte yapın.
+Her denemede telefon modelini, Android sürümünü, uygulama sürümünü ve gözlenen sonucu kaydedin.
+
+- [ ] Konum izni reddedildiğinde şehir listesinden seçim yapılabiliyor.
+- [ ] Aynı şehir için iki farklı günde altı vakit veri kaynağıyla eşleşiyor.
+- [ ] Pusula sensörü olmayan cihazda kullanıcıya anlaşılır bir uyarı gösteriliyor.
+- [ ] Bildirim izni reddedildiğinde uygulama çalışmaya devam ediyor.
+- [ ] Şehir değiştirildiğinde önceki şehrin bildirimleri tekrarlanmıyor.
+- [ ] Telefon yeniden başlatıldığında bildirimlerin gerçek teslim saatleri kaydediliyor.
 
 ## Sonraki sürüm önerileri
 
