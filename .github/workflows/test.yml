@@ -1,4 +1,4 @@
-name: Dart domain checks
+name: Dart checks and Android build
 on: [push, pull_request]
 permissions:
   contents: read
@@ -9,3 +9,48 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dart-lang/setup-dart@v1
       - run: dart tool/check_domain.dart
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android host for the existing Dart sources
+        run: |
+          flutter create --no-pub --platforms=android --project-name vakit_rehberi .
+          git restore lib pubspec.yaml
+          flutter pub get
+      - name: Configure permissions and Java time support
+        shell: python
+        run: |
+          from pathlib import Path
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          permissions = Path('platform_setup/android_manifest_permissions.xml').read_text()
+          receivers = '''
+          <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+          <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+              <action android:name="android.intent.action.BOOT_COMPLETED" />
+              <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+          </receiver>'''
+          manifest.write_text(manifest.read_text().replace('<application', permissions + '<application', 1).replace('</application>', receivers + '</application>'))
+          gradle = Path('android/app/build.gradle.kts')
+          gradle.write_text(gradle.read_text() + '''
+          android { compileOptions { isCoreLibraryDesugaringEnabled = true } }
+          dependencies { coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5") }
+          ''')
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vakit-rehberi-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error
