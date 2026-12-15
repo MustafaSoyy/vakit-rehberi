@@ -1,0 +1,61 @@
+name: Android emulator smoke test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/emulator.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Fetch the most recent successful main build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          run=$(gh run list --branch main --workflow test.yml --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          test -n "$run"
+          echo "[APK source](https://github.com/$GH_REPO/actions/runs/$run)" >> "$GITHUB_STEP_SUMMARY"
+          gh run download "$run" -n vakit-rehberi-debug
+          test -s app-debug.apk
+      - name: Prepare app checks
+        run: |
+          cat > smoke.sh <<'SCRIPT'
+          set -eu
+          adb install app-debug.apk
+          package=com.example.vakit_rehberi
+          adb shell am start -W -n "$package/.MainActivity"
+          for i in $(seq 1 12); do
+            sleep 3
+            adb shell uiautomator dump /sdcard/view.xml || continue
+            adb exec-out cat /sdcard/view.xml > view.xml
+            if grep -q 'Vakitler' view.xml && grep -q 'Ayarlar' view.xml; then
+              adb shell pidof "$package"
+              adb exec-out screencap -p > home.png
+              echo 'Flutter navigation is visible on API 34.'
+              exit 0
+            fi
+          done
+          adb exec-out screencap -p > failure.png
+          adb logcat -d -s flutter:E AndroidRuntime:E
+          exit 1
+          SCRIPT
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          script: bash smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-evidence
+          path: |
+            *.png
+            view.xml
+          retention-days: 7
