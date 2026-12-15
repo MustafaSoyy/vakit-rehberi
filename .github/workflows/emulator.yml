@@ -44,9 +44,16 @@ jobs:
           adb logcat -d -s flutter:E AndroidRuntime:E
           exit 1
           SCRIPT
+      - name: Allow only the temporary runner user to access the virtual device
+        run: |
+          test -c /dev/kvm
+          sudo chown "$(id -u)" /dev/kvm
+          test -w /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
+          disable-linux-hw-accel: false
           api-level: 34
+          emulator-boot-timeout: 240
           arch: x86_64
           target: google_apis
           profile: pixel_5
