@@ -138,8 +138,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     await prefs.setDouble('longitude', _longitude);
   }
 
+  int _refreshGeneration = 0;
+
   Future<void> _refreshTimes({bool silent = false}) async {
-    if (!silent && mounted) {
+    if (!mounted) return;
+    final generation = ++_refreshGeneration;
+    if (!silent) {
       setState(() {
         _isLoading = true;
         _error = null;
@@ -148,7 +152,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
     try {
       final today = DateTime.now();
-      final tomorrow = today.add(const Duration(days: 1));
+      final tomorrow = DateTime(today.year, today.month, today.day + 1);
       final results = await Future.wait([
         _prayerService.fetchDay(
           latitude: _latitude,
@@ -162,7 +166,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ),
       ]);
 
-      if (!mounted) return;
+      if (!mounted || generation != _refreshGeneration) return;
       setState(() {
         _days = results;
         _isLoading = false;
@@ -173,7 +177,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         await NotificationService.instance.scheduleNextTwoDays(_days);
       }
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || generation != _refreshGeneration) return;
       setState(() {
         _isLoading = false;
         _error = _friendlyError(error);
