@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -99,7 +100,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _now = DateTime.now());
+      if (!mounted) return;
+      final tick = DateTime.now();
+      final changedDay = !DateUtils.isSameDay(tick, _now);
+      setState(() => _now = tick);
+      if (changedDay) unawaited(_refreshTimes(silent: true));
     });
     _bootstrap();
   }
@@ -399,7 +404,9 @@ class PrayerHomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final today = days.isNotEmpty ? days.first : null;
+    final today = days.where((d) => DateUtils.isSameDay(d.date, now)).firstOrNull;
+    final tomorrowDate = DateTime(now.year, now.month, now.day + 1);
+    final tomorrow = days.where((d) => DateUtils.isSameDay(d.date, tomorrowDate)).firstOrNull;
     final remaining = nextPrayer == null ? Duration.zero : nextPrayer!.at.difference(now);
 
     return RefreshIndicator(
@@ -479,6 +486,59 @@ class PrayerHomePage extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (tomorrow != null)
+                  Card(
+                    color: Colors.white,
+                    elevation: 0,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    child: ExpansionTile(
+                      key: PageStorageKey('tomorrow-$cityName-$tomorrowDate'),
+                      leading: const Icon(Icons.calendar_month_outlined, color: AppColors.green),
+                      title: const Text('Yarının vakitleri'),
+                      subtitle: Text(_turkishDate(tomorrow.date)),
+                      childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                      children: [
+                        for (final entry in tomorrow.entries)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            child: Row(
+                              children: [
+                                Expanded(child: Text(entry.name)),
+                                Text(entry.timeText, style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                )),
+                              ],
+                            ),
+                          ),
+                        TextButton.icon(
+                          icon: const Icon(Icons.copy_outlined),
+                          label: const Text('Vakitleri kopyala'),
+                          onPressed: () async {
+                            final report = [
+                              '$cityName · ${_turkishDate(tomorrow.date)}',
+                              for (final e in tomorrow.entries) '${e.name}  ${e.timeText}',
+                            ].join('\n');
+                            try {
+                              await Clipboard.setData(ClipboardData(text: report));
+                            } catch (_) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Panoya erişilemedi.')),
+                                );
+                              }
+                              return;
+                            }
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Yarının vakitleri kopyalandı.')),
+                              );
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
                 if (error != null) ...[
                   const SizedBox(height: 4),
                   Container(
