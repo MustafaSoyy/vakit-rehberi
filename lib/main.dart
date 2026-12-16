@@ -193,30 +193,42 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     return message;
   }
 
+  int _locationGeneration = 0;
+
   Future<void> _selectCity(CityPreset city) async {
+    ++_locationGeneration;
+    ++_refreshGeneration;
+    Navigator.of(context).pop();
     setState(() {
+      _days = const [];
       _cityName = city.name;
       _latitude = city.latitude;
       _longitude = city.longitude;
     });
     await _saveLocation();
-    if (mounted) Navigator.of(context).pop();
     await _refreshTimes();
   }
 
-  Future<void> _useDeviceLocation() async {
+  Future<void> _useDeviceLocation(BuildContext sheetContext) async {
+    final request = ++_locationGeneration;
     try {
       final coordinates = await _locationService.getCurrentCoordinates();
+      if (!mounted || !sheetContext.mounted || request != _locationGeneration) {
+        return;
+      }
+      if (ModalRoute.of(sheetContext)?.isCurrent != true) return;
+      Navigator.of(sheetContext).pop();
+      ++_refreshGeneration;
       setState(() {
+        _days = const [];
         _cityName = 'Mevcut konum';
         _latitude = coordinates.latitude;
         _longitude = coordinates.longitude;
       });
       await _saveLocation();
-      if (mounted) Navigator.of(context).pop();
       await _refreshTimes();
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || request != _locationGeneration) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
       );
@@ -256,7 +268,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       ),
                     ),
                     IconButton(
-                      onPressed: _useDeviceLocation,
+                      onPressed: () => _useDeviceLocation(sheetContext),
                       icon: const Icon(Icons.my_location_rounded, color: AppColors.green),
                       tooltip: 'Mevcut konumumu kullan',
                     ),
