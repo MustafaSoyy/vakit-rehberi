@@ -7,6 +7,12 @@ class QiblaCalculator {
   /// Returns the initial great-circle bearing from the user's coordinates
   /// to the Kaaba, measured clockwise from true north in degrees [0, 360).
   static double bearingFrom(double latitude, double longitude) {
+    if (!latitude.isFinite || latitude < -90 || latitude > 90) {
+      throw ArgumentError.value(latitude, 'latitude', 'Expected -90 to 90 degrees');
+    }
+    if (!longitude.isFinite || longitude < -180 || longitude > 180) {
+      throw ArgumentError.value(longitude, 'longitude', 'Expected -180 to 180 degrees');
+    }
     final lat1 = _radians(latitude);
     final lat2 = _radians(kaabaLatitude);
     final deltaLon = _radians(kaabaLongitude - longitude);
