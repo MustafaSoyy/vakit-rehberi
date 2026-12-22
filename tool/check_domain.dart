@@ -28,5 +28,15 @@ void main() {
   final meridian = QiblaCalculator.kaabaLongitude;
   check(QiblaCalculator.bearingFrom(40, meridian) == 180, 'due south');
   check(QiblaCalculator.bearingFrom(0, meridian) == 0, 'due north');
+  for (final coordinates in <List<double>>[
+    [double.nan, 0], [91, 0], [-91, 0], [0, 181], [0, -181], [0, double.infinity],
+  ]) {
+    try {
+      QiblaCalculator.bearingFrom(coordinates[0], coordinates[1]);
+      throw StateError('Accepted invalid coordinates: $coordinates');
+    } on ArgumentError {
+      continue;
+    }
+  }
   print('Prayer time and bearing checks passed.');
 }
