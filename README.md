@@ -1,18 +1,36 @@
-# Vakit Rehberi — Flutter MVP
+# Vakit Rehberi · Flutter ve Android
 
-İki kişilik öğrenci projesi. Flutter ile geliştirilen Android odaklı bu uygulama günlük namaz vakitlerini, hatırlatmaları ve kıble yönünü bir araya getirir. Bu depo başlangıç sürümünü içerir. Cihazda doğrulanmış bir sürüm değildir.
+İki kişilik öğrenci projesi. Flutter ile geliştirilen Android odaklı bu uygulama günlük namaz vakitlerini, hatırlatmaları ve kıble yönünü bir araya getirir.
 
 [![Android ve Dart kontrolleri](https://github.com/MustafaSoyy/vakit-rehberi/actions/workflows/test.yml/badge.svg)](https://github.com/MustafaSoyy/vakit-rehberi/actions/workflows/test.yml)
 
-## Neler doğrulandı?
+<img src="https://raw.githubusercontent.com/MustafaSoyy/MustafaSoyy/main/android.png" width="245" alt="Android üzerinde Vakit Rehberi ana ekranı">
+
+## Test sonuçları
 
 | Kontrol | Sonuç |
 | --- | --- |
-| Android | [Başarılı debug APK derlemesi](https://github.com/MustafaSoyy/vakit-rehberi/actions/runs/49566084838) |
+| Android 14 | [APK derleme ve emülatör testi](https://github.com/MustafaSoyy/vakit-rehberi/actions/runs/52993377650) geçti. Test aynı APK’yı kurup Vakitler, Ayarlar ve Kıble ekranlarını açıyor. |
+| Bildirim planı | [Yıl geçişi, yinelenen günler, güneş doğuşu ve geçmiş vakitler](test/reminder_plan_test.dart) için otomatik kontroller çalışıyor. |
+| Pusula | [Kuzey geçişi ve geçersiz sensör verileri](test/reminder_plan_test.dart) örnek açılarla sınanıyor. |
 | Dart | [Saat ayrıştırma, geçersiz veri, güneş doğuşu filtresi ve kıble yönü kontrolleri](tool/check_domain.dart) geçti. |
 | Gerçek cihaz | GPS, pusula ve arka plan bildirimleri henüz doğrulanmadı. |
 
 APK'yı denemek için GitHub'a giriş yapın. Yukarıdaki rozete tıklayıp son başarılı çalıştırmanın **Artifacts** bölümünden **vakit-rehberi-debug** arşivini indirin. Her arşiv 7 gün saklanır. Bu paket geliştirme amaçlıdır.
+
+## Verinin uygulamadaki akışı
+
+```mermaid
+flowchart TD
+  A["Şehir veya GPS"] --> B["Koordinat kontrolü"]
+  B --> C["Bugün ve yarının vakitleri"]
+  C --> D["Saat biçimi ve aralık kontrolü"]
+  D --> E["Takvim ve geri sayım"]
+  D --> F["Gelecek namaz vakitleri"]
+  F --> G["İzinli yerel bildirimler"]
+  B --> H["Kıble açısı"]
+  H --> I["Pusula veya sayısal açı"]
+```
 
 ## Bu sürümde neler var?
 
