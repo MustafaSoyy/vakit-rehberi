@@ -85,20 +85,24 @@ jobs:
               for tab in Ayarlar Kıble; do
                 python3 - "$tab" <<'PY'
           import re, subprocess, sys, xml.etree.ElementTree as ET
+          candidates = []
           for node in ET.parse('view.xml').iter('node'):
               if sys.argv[1] in node.get('content-desc', '') or sys.argv[1] in node.get('text', ''):
                   x, y, right, bottom = map(int, re.findall(r'\d+', node.get('bounds')))
-                  subprocess.run(['adb', 'shell', 'input', 'tap', str((x+right)//2), str((y+bottom)//2)], check=True)
-                  break
-          else:
+                  candidates.append(((y+bottom)//2, (x+right)//2))
+          if not candidates:
               raise SystemExit('Tab missing: ' + sys.argv[1])
+          # The home reminder also mentions Settings. Select the bottom navigation.
+          y, x = max(candidates)
+          print('Tap', sys.argv[1], x, y)
+          subprocess.run(['adb', 'shell', 'input', 'tap', str(x), str(y)], check=True)
           PY
                 sleep 2
                 # A moving compass can keep UIAutomator from reaching idle.
                 # Read the rendered screen and use the original tab coordinates.
                 for attempt in 1 2 3; do
                   adb exec-out screencap -p > "$tab.png"
-                  tesseract "$tab.png" stdout -l tur --psm 11 > screen.txt
+                  OMP_THREAD_LIMIT=1 tesseract "$tab.png" stdout -l tur --psm 11 > screen.txt
                   if [ "$tab" = Kıble ]; then
                     grep -Eiq 'yönü|Kâbe|pusula|kalibras' screen.txt && break
                   else
