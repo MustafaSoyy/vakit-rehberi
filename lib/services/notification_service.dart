@@ -4,6 +4,7 @@ import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../models/prayer_day.dart';
+import 'reminder_plan.dart';
 
 class NotificationService {
   NotificationService._();
@@ -80,36 +81,18 @@ class NotificationService {
       iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
     );
 
-    var scheduledCount = 0;
-    final now = tz.TZDateTime.now(tz.local);
-
-    for (final day in days) {
-      for (var index = 0; index < day.prayerEntries.length; index++) {
-        final prayer = day.prayerEntries[index];
-        final scheduledDate = tz.TZDateTime.from(prayer.at, tz.local);
-        if (!scheduledDate.isAfter(now.add(const Duration(seconds: 10)))) {
-          continue;
-        }
-
-        final id = _notificationId(day.date, index);
-        await _plugin.zonedSchedule(
-          id,
-          '${prayer.name} vakti',
-          '${prayer.name} vakti girdi. Hayırlı ibadetler.',
-          scheduledDate,
-          details,
-          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        );
-        scheduledCount++;
-      }
+    final plan = planReminders(days, DateTime.now());
+    for (final reminder in plan) {
+      final prayer = reminder.prayer;
+      await _plugin.zonedSchedule(
+        reminder.id,
+        '${prayer.name} vakti',
+        '${prayer.name} vakti girdi. Hayırlı ibadetler.',
+        tz.TZDateTime.from(prayer.at, tz.local),
+        details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      );
     }
-
-    return scheduledCount;
-  }
-
-  int _notificationId(DateTime date, int index) {
-    // Stable, positive ID: YYMMDD * 10 + prayer index.
-    final yymmdd = (date.year % 100) * 10000 + date.month * 100 + date.day;
-    return yymmdd * 10 + index;
+    return plan.length;
   }
 }

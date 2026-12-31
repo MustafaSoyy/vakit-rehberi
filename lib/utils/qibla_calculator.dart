@@ -24,5 +24,11 @@ class QiblaCalculator {
     return (bearing + 360) % 360;
   }
 
+  /// Clockwise turn from the sensor heading to a geographic bearing.
+  static double? relativeAngle(double bearing, double? heading) {
+    if (heading == null || !heading.isFinite || !bearing.isFinite) return null;
+    return (bearing - heading) % 360;
+  }
+
   static double _radians(double degrees) => degrees * math.pi / 180;
 }

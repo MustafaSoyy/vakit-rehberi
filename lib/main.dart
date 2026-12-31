@@ -316,8 +316,20 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         return;
       }
       if (_days.isEmpty) await _refreshTimes();
-      if (_days.isNotEmpty) {
-        await NotificationService.instance.scheduleNextTwoDays(_days);
+      if (!mounted) return;
+      if (_days.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Önce vakitleri yenileyin, ardından bildirimleri açın.')),
+        );
+        return;
+      }
+      final count = await NotificationService.instance.scheduleNextTwoDays(_days);
+      if (!mounted) return;
+      if (count == 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gelecek vakitler için takvimi yenileyin.')),
+        );
+        return;
       }
     } else {
       await NotificationService.instance.cancelAll();
@@ -781,11 +793,10 @@ class QiblaPage extends StatelessWidget {
             stream: FlutterCompass.events,
             builder: (context, snapshot) {
               final heading = snapshot.data?.heading;
-              if (heading == null) {
-                return const _CompassUnavailable();
+              final relative = QiblaCalculator.relativeAngle(qiblaBearing, heading);
+              if (relative == null) {
+                return _CompassUnavailable(bearing: qiblaBearing);
               }
-
-              final relative = (qiblaBearing - heading + 360) % 360;
               return Column(
                 children: [
                   SizedBox(
@@ -805,7 +816,7 @@ class QiblaPage extends StatelessWidget {
                           ),
                         ),
                         ...List.generate(4, (index) {
-                          final angle = index * math.pi / 2;
+                          final angle = (index * 90 - heading!) * math.pi / 180;
                           return Transform.translate(
                             offset: Offset(math.sin(angle) * 123, -math.cos(angle) * 123),
                             child: Text(
@@ -872,7 +883,9 @@ class QiblaPage extends StatelessWidget {
 }
 
 class _CompassUnavailable extends StatelessWidget {
-  const _CompassUnavailable();
+  const _CompassUnavailable({required this.bearing});
+
+  final double bearing;
 
   @override
   Widget build(BuildContext context) {
@@ -880,8 +893,8 @@ class _CompassUnavailable extends StatelessWidget {
       width: 292,
       height: 292,
       decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: AppColors.border)),
-      child: const Padding(
-        padding: EdgeInsets.all(34),
+      child: Padding(
+        padding: const EdgeInsets.all(34),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -889,7 +902,7 @@ class _CompassUnavailable extends StatelessWidget {
             SizedBox(height: 12),
             Text('Pusula sensörü kullanılamıyor', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.text)),
             SizedBox(height: 5),
-            Text('Cihazınızın manyetik sensörünü kontrol edin.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.muted)),
+            Text('Kuzeye göre kıble açısı ${bearing.toStringAsFixed(1)}°', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.muted)),
           ],
         ),
       ),

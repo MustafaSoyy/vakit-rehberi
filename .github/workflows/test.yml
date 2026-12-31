@@ -55,3 +55,77 @@ jobs:
           path: build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 7
           if-no-files-found: error
+  emulator:
+    needs: android
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vakit-rehberi-debug
+      - name: Prepare app checks
+        run: |
+          cat > smoke.sh <<'SCRIPT'
+          set -eu
+          adb install app-debug.apk
+          package=com.example.vakit_rehberi
+          adb shell am start -W -n "$package/.MainActivity"
+          for i in $(seq 1 12); do
+            sleep 3
+            adb shell uiautomator dump /sdcard/view.xml || continue
+            adb exec-out cat /sdcard/view.xml > view.xml
+            if grep -q 'Vakitler' view.xml && grep -q 'Ayarlar' view.xml; then
+              adb shell pidof "$package"
+              adb exec-out screencap -p > home.png
+              for tab in Kıble Ayarlar; do
+                python3 - "$tab" <<'PY'
+          import re, subprocess, sys, xml.etree.ElementTree as ET
+          for node in ET.parse('view.xml').iter('node'):
+              if sys.argv[1] in node.get('content-desc', '') or sys.argv[1] in node.get('text', ''):
+                  x, y, right, bottom = map(int, re.findall(r'\d+', node.get('bounds')))
+                  subprocess.run(['adb', 'shell', 'input', 'tap', str((x+right)//2), str((y+bottom)//2)], check=True)
+                  break
+          else:
+              raise SystemExit('Tab missing: ' + sys.argv[1])
+          PY
+                sleep 2
+                adb shell uiautomator dump /sdcard/view.xml
+                adb exec-out cat /sdcard/view.xml > view.xml
+                adb exec-out screencap -p > "$tab.png"
+                if [ "$tab" = Kıble ]; then
+                  grep -q 'Kâbe yönünü bul' view.xml
+                else
+                  grep -q 'Vakit bildirimleri' view.xml
+                fi
+              done
+              echo 'Prayer, compass and reminder screens opened on API 34.'
+              exit 0
+            fi
+          done
+          adb exec-out screencap -p > failure.png
+          adb logcat -d -s flutter:E AndroidRuntime:E
+          exit 1
+          SCRIPT
+      - name: Allow only the temporary runner user to access the virtual device
+        run: |
+          test -c /dev/kvm
+          sudo chown "$(id -u)" /dev/kvm
+          test -w /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          disable-linux-hw-accel: false
+          api-level: 34
+          emulator-boot-timeout: 240
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          script: bash smoke.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-evidence
+          path: |
+            *.png
+            view.xml
+          retention-days: 7
