@@ -16,6 +16,13 @@ class PrayerTimesService {
     required double longitude,
     required DateTime date,
   }) async {
+    if (!latitude.isFinite || latitude < -90 || latitude > 90) {
+      throw RangeError.range(latitude, -90, 90, 'latitude');
+    }
+    if (!longitude.isFinite || longitude < -180 || longitude > 180) {
+      throw RangeError.range(longitude, -180, 180, 'longitude');
+    }
+
     final datePart =
         '${date.day.toString().padLeft(2, '0')}-'
         '${date.month.toString().padLeft(2, '0')}-'
