@@ -165,3 +165,9 @@ Her denemede telefon modelini, Android sürümünü, uygulama sürümünü ve g�
 ## Lisans ve marka
 
 Bu kaynak kodu eğitim amaçlı başlangıç projesidir. “Ezan Vakti Pro” adı, logosu, tasarımı veya özel sesleri bu projeye ait değildir. Uygulamayı yayımlamadan önce kendi marka adınızı, simgenizi, gizlilik metninizi ve kullanım koşullarınızı oluşturun.
+
+## Offline timetable and reminders
+
+A successful refresh keeps the last two calendar days of prayer times and the selected coordinates in local preferences. The screen labels cached results and only reuses them for the same coordinates and matching dates. After a day passes, only today's remaining timetable is available offline. Reconnect for new dates. Clearing app data removes the snapshot.
+
+Reminder updates run in order. The app schedules replacements by stable ID before pruning stale reminders. A partial platform failure can leave a mixture of old and new alarms until the next successful refresh. Verify delivery on a physical phone with the screen locked.

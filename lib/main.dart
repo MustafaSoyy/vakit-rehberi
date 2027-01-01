@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'data/cities.dart';
 import 'models/prayer_day.dart';
 import 'services/location_service.dart';
+import 'services/timetable_cache.dart';
 import 'services/notification_service.dart';
 import 'services/prayer_times_service.dart';
 import 'utils/qibla_calculator.dart';
@@ -143,12 +144,33 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     await prefs.setDouble('longitude', _longitude);
   }
 
+  static const _cacheKey = 'timetable.v1';
   int _refreshGeneration = 0;
+
+  Future<SharedPreferences?> _localStore() async {
+    try {
+      return await SharedPreferences.getInstance();
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<void> _refreshTimes({bool silent = false}) async {
     if (!mounted) return;
     final generation = ++_refreshGeneration;
-    if (!silent) {
+    final prefs = await _localStore();
+    if (!mounted || generation != _refreshGeneration) return;
+    final snapshot = prefs?.get(_cacheKey);
+    final cached = cachedDays(snapshot is String ? snapshot : null,
+        _latitude, _longitude, DateTime.now());
+    if (cached.isNotEmpty && _days.isEmpty) {
+      setState(() {
+        _days = cached;
+        _isLoading = false;
+        _error = 'Kayıtlı vakitler gösteriliyor. Güncelleme deneniyor.';
+      });
+    }
+    if (!silent && cached.isEmpty) {
       setState(() {
         _isLoading = true;
         _error = null;
@@ -178,14 +200,29 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         _error = null;
       });
 
+      try {
+        await prefs?.setString(_cacheKey,
+            timetableSnapshot(_latitude, _longitude, results));
+      } catch (_) {
+        // A storage failure must not invalidate a successful network response.
+      }
+      if (!mounted || generation != _refreshGeneration) return;
       if (_notificationsEnabled) {
-        await NotificationService.instance.scheduleNextTwoDays(_days);
+        try {
+          await NotificationService.instance.scheduleNextTwoDays(_days);
+        } catch (_) {
+          if (!mounted || generation != _refreshGeneration) return;
+          setState(() => _error = 'Vakitler güncel. Bildirimler güncellenemedi.');
+        }
       }
     } catch (error) {
       if (!mounted || generation != _refreshGeneration) return;
       setState(() {
         _isLoading = false;
-        _error = _friendlyError(error);
+        if (cached.isNotEmpty) _days = cached;
+        _error = cached.isEmpty
+            ? _friendlyError(error)
+            : 'Güncelleme başarısız. Bu konum için kayıtlı vakitler gösteriliyor.';
       });
     }
   }

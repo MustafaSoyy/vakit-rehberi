@@ -1,3 +1,4 @@
+import 'package:vakit_rehberi/services/timetable_cache.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vakit_rehberi/models/prayer_day.dart';
 import 'package:vakit_rehberi/services/reminder_plan.dart';
@@ -35,5 +36,14 @@ void main() {
     for (final sample in [null, double.nan, double.infinity]) {
       expect(QiblaCalculator.relativeAngle(90, sample), isNull);
     }
+  });
+  test('offline dates roll over and cannot leak into another city', () {
+    final now = DateTime(2026, 12, 31);
+    final raw = timetableSnapshot(38, 35, [day(now), day(DateTime(2027))]);
+    expect(cachedDays(raw, 38, 35, now), hasLength(2));
+    expect(cachedDays(raw, 38, 35, DateTime(2027)).single.entries.first.timeText, '06:00');
+    expect(cachedDays(raw, 38, 35, DateTime(2027, 1, 2)), isEmpty);
+    expect(cachedDays(raw, 38, 36, now), isEmpty);
+    expect(cachedDays('{', 38, 35, now), isEmpty);
   });
 }
